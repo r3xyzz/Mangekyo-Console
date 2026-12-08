@@ -1,0 +1,10 @@
+[project]
+name = "mangekyo-console"
+version = "0.1.0"
+description = "Un ojo rojo en la consola que sigue al cursor"
+requires-python = ">=3.10"
+dependencies = ["textual>=8.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
