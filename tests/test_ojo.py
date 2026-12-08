@@ -3,6 +3,7 @@ import math
 
 from ojo.app import Ojo, OjoApp
 from ojo.dibujo import Geometria, PintorOjo
+from ojo.simbolos import PintorSimbolos
 
 TAMANO = (100, 30)  # columnas x filas de la terminal simulada
 
@@ -34,6 +35,23 @@ def test_imagen_tiene_pupila_oscura_y_esclera_clara():
     assert min(esclera) > 150
 
 
+def test_ojo_de_simbolos_usa_solo_caracteres_del_teclado():
+    p = PintorSimbolos(100, 29)
+    celdas = p.celdas()
+    assert len(celdas) == 29 and all(len(fila) == 100 for fila in celdas)
+    texto = "".join(c for fila in celdas for c, _ in fila)
+    assert texto.isascii() and texto.isprintable()
+    assert "<" in texto and ">" in texto  # esquinas del ojo
+    assert "@" in texto  # brillo de la pupila
+    g = p.geo
+    fila = int(g.cy / 2)
+    assert celdas[fila][int(g.cx)][0] == " "  # pupila en el centro
+    # Al mirar a la derecha, la pupila se mueve con el iris.
+    movido = p.celdas(g.max_dx, 0)
+    assert movido[fila][int(g.cx)][0] != " "
+    assert movido[fila][int(g.cx + g.max_dx)][0] == " "
+
+
 def _correr(prueba):
     async def principal():
         app = OjoApp()
@@ -45,7 +63,7 @@ def _correr(prueba):
 
 def test_la_pupila_sigue_al_cursor_sobre_el_ojo():
     async def prueba(pilot, ojo):
-        g = ojo._pintor.geo
+        g = ojo.geo
         await pilot.hover(ojo, offset=_celda(g.cx + 15, g.cy))
         await pilot.pause(0.6)
         dx, dy = ojo.mirada
@@ -56,7 +74,7 @@ def test_la_pupila_sigue_al_cursor_sobre_el_ojo():
 
 def test_vuelve_al_centro_al_salir_del_ojo():
     async def prueba(pilot, ojo):
-        g = ojo._pintor.geo
+        g = ojo.geo
         await pilot.hover(ojo, offset=_celda(g.cx - 15, g.cy - 6))
         await pilot.pause(0.6)
         assert ojo.mirada != (0.0, 0.0)
@@ -70,7 +88,7 @@ def test_vuelve_al_centro_al_salir_del_ojo():
 
 def test_vuelve_al_centro_al_salir_del_widget():
     async def prueba(pilot, ojo):
-        g = ojo._pintor.geo
+        g = ojo.geo
         await pilot.hover(ojo, offset=_celda(g.cx + 10, g.cy + 4))
         await pilot.pause(0.6)
         assert ojo.mirada != (0.0, 0.0)
@@ -78,5 +96,19 @@ def test_vuelve_al_centro_al_salir_del_widget():
         await pilot.hover("#ayuda")
         await pilot.pause(0.6)
         assert ojo.mirada == (0.0, 0.0)
+
+    _correr(prueba)
+
+
+def test_tecla_m_cambia_entre_simbolos_y_bloques():
+    async def prueba(pilot, ojo):
+        fila = ojo.size.height // 2
+        assert ojo.modo == "simbolos"
+        assert "<" in ojo.render_line(fila).text
+        await pilot.press("m")
+        assert ojo.modo == "bloques"
+        assert "▀" in ojo.render_line(fila).text
+        await pilot.press("m")
+        assert ojo.modo == "simbolos"
 
     _correr(prueba)

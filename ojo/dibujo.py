@@ -115,6 +115,12 @@ class Geometria:
         d_inf = (inf - y) / math.sqrt(1.0 + (inf_der - inf_izq) ** 2)
         return d_sup, d_inf
 
+    def sombra(self, d_sup: float, d_inf: float) -> float:
+        """Factor de luz (0..1) dentro del ojo: más oscuro junto a los párpados."""
+        profundidad = _limitar01(min(d_sup, d_inf) / (self.semi_alto * 0.7))
+        sombra = 0.5 + 0.5 * math.sqrt(profundidad)
+        return sombra * (1.0 - 0.4 * math.exp(-max(0.0, d_sup) / (self.semi_alto * 0.15)))
+
     def en_zona(self, x: float, y: float) -> bool:
         """¿Está el punto encima del ojo (o muy cerca)?"""
         mx, my = MARGEN_ZONA
@@ -133,6 +139,31 @@ class Geometria:
         if k > 1.0:
             dx, dy = dx / k, dy / k
         return dx, dy
+
+
+def color_esclera(g: Geometria, x: float, sombra: float) -> ColorF:
+    """Blanco del ojo, algo rojizo hacia las esquinas."""
+    u = (x - g.cx) / g.semi_ancho
+    return _escalar(_mezclar(ESCLERA, ESCLERA_ROJIZA, 0.6 * u**4), sombra)
+
+
+def color_iris(g: Geometria, rx: float, ry: float) -> tuple[ColorF, float] | None:
+    """Color del iris en (rx, ry) relativo a su centro, y cuánto lo cubre."""
+    r = math.hypot(rx, ry)
+    cobertura = _limitar01(g.radio_iris - r + 0.5)
+    if cobertura <= 0.0:
+        return None
+    t = r / g.radio_iris
+    c = _mezclar(IRIS_CENTRO, IRIS_BORDE, _suave(0.3, 0.95, t))
+    # Fibras radiales
+    a = math.atan2(ry, rx)
+    c = _escalar(c, 0.8 + 0.1 * (1.0 + math.sin(a * 23.0 + 2.0 * math.sin(a * 6.0))))
+    # Anillo interior más brillante y borde (limbo) oscuro
+    c = _mezclar(c, IRIS_ANILLO, 0.35 * math.exp(-(((t - 0.52) / 0.07) ** 2)))
+    c = _mezclar(c, LIMBO, _suave(0.8, 1.0, t))
+    # Pupila
+    c = _mezclar(c, PUPILA, _limitar01(g.radio_pupila - r + 0.5))
+    return c, cobertura
 
 
 class PintorOjo:
@@ -172,15 +203,11 @@ class PintorOjo:
                 resplandor = 0.5 * math.exp(-max(0.0, -d) / (g.semi_alto * 0.45))
                 fondo = _mezclar(FONDO, RESPLANDOR, resplandor)
 
-                # Esclera sombreada: más oscura junto a los párpados y en las esquinas.
                 sombra = 0.0
                 esclera: ColorF = (0.0, 0.0, 0.0)
                 if cobertura > 0.0:
-                    profundidad = _limitar01(d / (g.semi_alto * 0.7))
-                    sombra = 0.5 + 0.5 * math.sqrt(profundidad)
-                    sombra *= 1.0 - 0.4 * math.exp(-max(0.0, d_sup) / (g.semi_alto * 0.15))
-                    u = (x - g.cx) / g.semi_ancho
-                    esclera = _escalar(_mezclar(ESCLERA, ESCLERA_ROJIZA, 0.6 * u**4), sombra)
+                    sombra = g.sombra(d_sup, d_inf)
+                    esclera = color_esclera(g, x, sombra)
 
                 fondo_f.append(fondo)
                 cob_f.append(cobertura)
@@ -195,25 +222,6 @@ class PintorOjo:
             self._sombra.append(sombra_f)
             self._esclera.append(escl_f)
             self._base.append(base_f)
-
-    def _color_iris(self, rx: float, ry: float) -> tuple[ColorF, float] | None:
-        """Color del iris en (rx, ry) relativo a su centro, y cuánto lo cubre."""
-        g = self.geo
-        r = math.hypot(rx, ry)
-        cobertura = _limitar01(g.radio_iris - r + 0.5)
-        if cobertura <= 0.0:
-            return None
-        t = r / g.radio_iris
-        c = _mezclar(IRIS_CENTRO, IRIS_BORDE, _suave(0.3, 0.95, t))
-        # Fibras radiales
-        a = math.atan2(ry, rx)
-        c = _escalar(c, 0.8 + 0.1 * (1.0 + math.sin(a * 23.0 + 2.0 * math.sin(a * 6.0))))
-        # Anillo interior más brillante y borde (limbo) oscuro
-        c = _mezclar(c, IRIS_ANILLO, 0.35 * math.exp(-(((t - 0.52) / 0.07) ** 2)))
-        c = _mezclar(c, LIMBO, _suave(0.8, 1.0, t))
-        # Pupila
-        c = _mezclar(c, PUPILA, _limitar01(g.radio_pupila - r + 0.5))
-        return c, cobertura
 
     def imagen(self, dx: float = 0.0, dy: float = 0.0) -> list[list[Color]]:
         """Imagen completa (filas de colores RGB) con el iris desplazado (dx, dy)."""
@@ -236,7 +244,7 @@ class PintorOjo:
                 if cobertura <= 0.0:
                     continue
                 rx, ry = px + 0.5 - icx, py + 0.5 - icy
-                iris = self._color_iris(rx, ry)
+                iris = color_iris(g, rx, ry)
                 if iris is None:
                     continue
                 color, cob_iris = iris
