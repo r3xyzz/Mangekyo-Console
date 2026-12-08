@@ -7,6 +7,7 @@ Cada celda de la consola elige su carácter según la parte del ojo que le toca:
 - Iris: fibras  - \\ | /  que salen de la pupila, un anillo de  *  y el borde con  #.
 - Pupila: un hueco negro, con un brillo hecho de  @  blancos.
 - Esquinas:  <  y  >.
+- Diseños 1..10: el rojo con  # % @  y el negro del diseño como hueco.
 
 Los colores salen de `dibujo.py`, así que el iris sigue siendo rojo.
 """
@@ -15,7 +16,17 @@ from __future__ import annotations
 
 import math
 
-from .dibujo import REFLEJO, Color, ColorF, Geometria, color_esclera, color_iris
+from .dibujo import (
+    REFLEJO,
+    ROJO_PATRON,
+    ROJO_PATRON_OSCURO,
+    Color,
+    ColorF,
+    Geometria,
+    color_esclera,
+    color_iris,
+)
+from .patrones import textura
 
 COLOR_CONTORNO: Color = (225, 200, 190)
 
@@ -70,10 +81,10 @@ class PintorSimbolos:
     Usa la misma geometría que el dibujo a color: cada celda equivale a 1x2 píxeles.
     """
 
-    def __init__(self, columnas: int, filas: int) -> None:
+    def __init__(self, columnas: int, filas: int, geo: Geometria | None = None) -> None:
         self.columnas = max(1, columnas)
         self.filas = max(1, filas)
-        self.geo = Geometria.para(self.columnas, self.filas * 2)
+        self.geo = geo or Geometria.para(self.columnas, self.filas * 2)
         self.contorno = self._trazar_contorno()
         self._preparar()
 
@@ -132,8 +143,11 @@ class PintorSimbolos:
             self._sombra.append(fila_sombra)
             self._base.append(fila_base)
 
-    def celdas(self, dx: float = 0.0, dy: float = 0.0) -> list[list[Celda]]:
-        """Filas de (carácter, color) con el iris desplazado (dx, dy) píxeles."""
+    def celdas(self, dx: float = 0.0, dy: float = 0.0, patron: int = 0) -> list[list[Celda]]:
+        """Filas de (carácter, color) con el iris desplazado (dx, dy) píxeles.
+
+        `patron` = 0 es el ojo normal; 1..10, los diseños de `patrones.py`.
+        """
         g = self.geo
         resultado = [list(fila) for fila in self._base]
         icx, icy = g.cx + dx, g.cy + dy
@@ -141,6 +155,7 @@ class PintorSimbolos:
         radio_reflejo = max(1.2, radio * 0.13)
         rfx, rfy = -radio * 0.38, -radio * 0.42  # posición del brillo dentro del iris
         blanco = _realzar(REFLEJO)
+        diseno = textura(patron, radio) if patron else None
 
         c0, c1 = max(0, int(icx - radio)), min(self.columnas, int(icx + radio) + 1)
         f0, f1 = max(0, int((icy - radio) / 2)), min(self.filas, int((icy + radio) / 2) + 1)
@@ -155,7 +170,9 @@ class PintorSimbolos:
                 r = math.hypot(rx, ry)
                 if r > radio:
                     continue
-                if math.hypot(rx - rfx, ry - rfy) <= radio_reflejo:
+                if diseno is not None:
+                    resultado[f][col] = self._celda_diseno(diseno, rx, ry, r, sombra)
+                elif math.hypot(rx - rfx, ry - rfy) <= radio_reflejo:
                     resultado[f][col] = ("@", blanco)
                 elif r <= g.radio_pupila:
                     resultado[f][col] = VACIA  # la pupila es un hueco negro
@@ -171,3 +188,19 @@ class PintorSimbolos:
                     sombreado = (color[0] * sombra, color[1] * sombra, color[2] * sombra)
                     resultado[f][col] = (caracter, _realzar(sombreado, minimo=0.45))
         return resultado
+
+    def _celda_diseno(self, diseno, rx: float, ry: float, r: float, sombra: float) -> Celda:
+        """Celda de un iris con diseño: el negro es un hueco, el rojo se rellena."""
+        tinta = diseno.cobertura(rx, ry, alto=2.0)
+        if tinta > 0.5:
+            return VACIA
+        brillo = math.exp(-(((r / self.geo.radio_iris - 0.6) / 0.32) ** 2))
+        rojo = ROJO_PATRON_OSCURO
+        color = tuple(
+            (o + (c - o) * brillo) * sombra * (1.0 - tinta) for o, c in zip(rojo, ROJO_PATRON)
+        )
+        if tinta > 0.2:
+            caracter = "+"  # borde de una forma negra
+        else:
+            caracter = "@" if brillo > 0.7 else "%" if brillo > 0.35 else "#"
+        return caracter, _realzar(color, minimo=0.45)

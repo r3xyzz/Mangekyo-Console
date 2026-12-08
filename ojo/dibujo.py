@@ -8,7 +8,9 @@ color de fondo = píxel de abajo). Así los píxeles quedan casi cuadrados.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+
+from .patrones import textura
 
 Color = tuple[int, int, int]
 ColorF = tuple[float, float, float]
@@ -25,6 +27,9 @@ IRIS_ANILLO: ColorF = (255, 140, 70)
 LIMBO: ColorF = (40, 0, 6)
 PUPILA: ColorF = (6, 0, 2)
 REFLEJO: ColorF = (255, 246, 240)
+ROJO_PATRON: ColorF = (215, 10, 14)
+ROJO_PATRON_OSCURO: ColorF = (125, 0, 8)
+NEGRO_PATRON: ColorF = (10, 0, 3)
 
 GROSOR_CONTORNO = 0.7  # mitad del grosor de la línea de los párpados, en píxeles
 MARGEN_ZONA = (3.0, 2.0)  # margen extra (x, y) alrededor del ojo donde aún se sigue al cursor
@@ -72,15 +77,17 @@ class Geometria:
     radio_pupila: float
     max_dx: float  # cuánto puede desplazarse el iris desde el centro
     max_dy: float
+    apertura: float = 1.0  # 1 = ojo abierto, 0 = cerrado
 
     @classmethod
     def para(cls, ancho: int, alto: int) -> Geometria:
-        semi_ancho = max(4.0, min(ancho * 0.40, alto * 0.80))
+        # El ojo queda algo por encima del centro para dejar sitio a la lágrima.
+        semi_ancho = max(4.0, min(ancho * 0.40, alto * 0.66))
         semi_alto = semi_ancho * 0.5
         radio_iris = semi_alto * 0.82
         return cls(
             cx=ancho / 2,
-            cy=alto / 2,
+            cy=alto * 0.42,
             semi_ancho=semi_ancho,
             semi_alto=semi_alto,
             radio_iris=radio_iris,
@@ -89,14 +96,24 @@ class Geometria:
             max_dy=max(0.5, semi_alto * 0.45),
         )
 
+    def con_apertura(self, apertura: float) -> Geometria:
+        """La misma geometría con los párpados más o menos cerrados."""
+        return replace(self, apertura=apertura)
+
     def parpados(self, x: float) -> tuple[float, float]:
         """Altura (y) del párpado superior e inferior en la columna x."""
         u = (x - self.cx) / self.semi_ancho
         k = max(0.0, 1.0 - u * u)
-        return (
-            self.cy - self.semi_alto * k**0.8,
-            self.cy + self.semi_alto * 0.9 * k**1.1,
-        )
+        sup = self.cy - self.semi_alto * k**0.8
+        inf = self.cy + self.semi_alto * 0.9 * k**1.1
+        if self.apertura < 1.0:
+            # Al cerrarse, los dos párpados van hacia una curva algo por debajo del
+            # centro (el de arriba recorre más camino, como en un parpadeo real).
+            cerrado = self.cy + self.semi_alto * 0.3 * k
+            a = max(0.0, self.apertura)
+            sup = cerrado + (sup - cerrado) * a
+            inf = cerrado + (inf - cerrado) * a
+        return sup, inf
 
     def distancias(self, x: float, y: float) -> tuple[float, float]:
         """Distancia aproximada a cada párpado (superior, inferior).
@@ -166,6 +183,18 @@ def color_iris(g: Geometria, rx: float, ry: float) -> tuple[ColorF, float] | Non
     return c, cobertura
 
 
+def color_patron(g: Geometria, rx: float, ry: float, patron: int) -> tuple[ColorF, float] | None:
+    """Color de un iris con diseño (1..10) en (rx, ry), y cuánto lo cubre."""
+    r = math.hypot(rx, ry)
+    cobertura = _limitar01(g.radio_iris - r + 0.5)
+    if cobertura <= 0.0:
+        return None
+    t = r / g.radio_iris
+    rojo = _mezclar(ROJO_PATRON_OSCURO, ROJO_PATRON, math.exp(-(((t - 0.6) / 0.32) ** 2)))
+    tinta = textura(patron, g.radio_iris).cobertura(rx, ry)
+    return _mezclar(rojo, NEGRO_PATRON, tinta), cobertura
+
+
 class PintorOjo:
     """Genera la imagen del ojo para un lienzo de `ancho` x `alto` píxeles.
 
@@ -173,10 +202,10 @@ class PintorOjo:
     fotograma solo se repintan los píxeles que cubre el iris.
     """
 
-    def __init__(self, ancho: int, alto: int) -> None:
+    def __init__(self, ancho: int, alto: int, geo: Geometria | None = None) -> None:
         self.ancho = max(1, ancho)
         self.alto = max(1, alto)
-        self.geo = Geometria.para(self.ancho, self.alto)
+        self.geo = geo or Geometria.para(self.ancho, self.alto)
         self._preparar()
 
     def _preparar(self) -> None:
@@ -223,8 +252,11 @@ class PintorOjo:
             self._esclera.append(escl_f)
             self._base.append(base_f)
 
-    def imagen(self, dx: float = 0.0, dy: float = 0.0) -> list[list[Color]]:
-        """Imagen completa (filas de colores RGB) con el iris desplazado (dx, dy)."""
+    def imagen(self, dx: float = 0.0, dy: float = 0.0, patron: int = 0) -> list[list[Color]]:
+        """Imagen completa (filas de colores RGB) con el iris desplazado (dx, dy).
+
+        `patron` = 0 es el ojo normal; 1..10, los diseños de `patrones.py`.
+        """
         g = self.geo
         filas = [list(fila) for fila in self._base]
         icx, icy = g.cx + dx, g.cy + dy
@@ -244,7 +276,7 @@ class PintorOjo:
                 if cobertura <= 0.0:
                     continue
                 rx, ry = px + 0.5 - icx, py + 0.5 - icy
-                iris = color_iris(g, rx, ry)
+                iris = color_iris(g, rx, ry) if patron == 0 else color_patron(g, rx, ry, patron)
                 if iris is None:
                     continue
                 color, cob_iris = iris
@@ -252,7 +284,7 @@ class PintorOjo:
                     self._esclera[py][px], _escalar(color, self._sombra[py][px]), cob_iris
                 )
                 brillo = _limitar01(radio_reflejo - math.hypot(rx - rfx, ry - rfy) + 0.5)
-                if brillo > 0.0:
+                if brillo > 0.0 and patron == 0:  # los diseños van sin brillo
                     interior = _mezclar(interior, REFLEJO, 0.9 * brillo * cob_iris)
                 filas[py][px] = _entero(
                     _componer(self._fondo[py][px], interior, cobertura, self._contorno[py][px])
