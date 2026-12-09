@@ -50,17 +50,17 @@ class Ojo(Widget):
     FPS = 40
     SUAVIZADO = 0.25  # fracción del camino que recorre la pupila en cada fotograma
 
-    def __init__(self, modo: str = SIMBOLOS, **kwargs) -> None:
+    def __init__(self, modo: str = SIMBOLOS, patron: int = 0, **kwargs) -> None:
         super().__init__(**kwargs)
         self.modo = modo
         self.geo: Geometria | None = None
         self.mirada: tuple[float, float] = (0.0, 0.0)  # desplazamiento actual de la pupila (px)
         self.objetivo: tuple[float, float] = (0.0, 0.0)  # a dónde quiere ir
-        self.patron = 0  # diseño que se ve: 0 = normal, 1..10
+        self.patron = patron  # diseño que se ve: 0 = normal, 1..10
         self.apertura = 1.0  # 1 = abierto, 0 = cerrado
         self.fase: str | None = None  # None, "cerrando", "cerrado" o "abriendo"
         self.lagrima: Lagrima | None = None
-        self._pedido = 0  # último diseño pedido
+        self.pedido = patron  # último diseño pedido
         self._inicio_fase = 0.0
         self._ahora = time.monotonic()
         # Pintores del ojo abierto (uno por estilo) y el del paso actual del parpadeo.
@@ -87,7 +87,7 @@ class Ojo(Widget):
 
     def elegir(self, patron: int) -> None:
         """Pide otro diseño: el ojo se cierra, cambia y se abre llorando sangre."""
-        self._pedido = patron
+        self.pedido = patron
         if self.fase is None and patron != self.patron:
             self._empezar_fase("cerrando")
 
@@ -144,7 +144,7 @@ class Ojo(Widget):
             if t >= CERRAR:
                 # Con el ojo cerrado, cambiamos de diseño.
                 self.apertura = 0.0
-                self.patron = self._pedido
+                self.patron = self.pedido
                 self._empezar_fase("cerrado")
         elif self.fase == "cerrado":
             if t >= CERRADO:
@@ -155,7 +155,7 @@ class Ojo(Widget):
                 self.apertura = 1.0
                 self.fase = None
                 self._llorar()
-                if self._pedido != self.patron:  # se pidió otro mientras parpadeaba
+                if self.pedido != self.patron:  # se pidió otro mientras parpadeaba
                     self._empezar_fase("cerrando")
 
     def _llorar(self) -> None:
@@ -244,11 +244,6 @@ class Ojo(Widget):
         return Strip(segmentos, ancho)
 
 
-def texto_ayuda(patron: int) -> str:
-    nombre = "Ojo normal" if patron == 0 else f"Ojo {patron}: {NOMBRES[patron]}"
-    return f"{nombre}  ·  1-9 y 0 cambian de ojo  ·  n normal  ·  m estilo  ·  q salir"
-
-
 class OjoApp(App):
     """Mangekyo Console: un ojo rojo que te sigue con la mirada."""
 
@@ -274,13 +269,24 @@ class OjoApp(App):
         Binding("escape", "quit", "Salir"),
     ]
 
+    FINAL_AYUDA = "q salir"
+
+    def __init__(self, patron: int = 0, modo: str = SIMBOLOS) -> None:
+        super().__init__()
+        self.patron_inicial = patron
+        self.modo_inicial = modo
+
+    def texto_ayuda(self, patron: int) -> str:
+        nombre = "Ojo normal" if patron == 0 else f"Ojo {patron}: {NOMBRES[patron]}"
+        return f"{nombre}  ·  1-9 y 0 cambian de ojo  ·  n normal  ·  m estilo  ·  {self.FINAL_AYUDA}"
+
     def compose(self) -> ComposeResult:
-        yield Ojo()
-        yield Static(texto_ayuda(0), id="ayuda")
+        yield Ojo(modo=self.modo_inicial, patron=self.patron_inicial)
+        yield Static(self.texto_ayuda(self.patron_inicial), id="ayuda")
 
     def action_elegir_ojo(self, patron: int) -> None:
         self.query_one(Ojo).elegir(patron)
-        self.query_one("#ayuda", Static).update(texto_ayuda(patron))
+        self.query_one("#ayuda", Static).update(self.texto_ayuda(patron))
 
     def action_cambiar_modo(self) -> None:
         self.query_one(Ojo).cambiar_modo()

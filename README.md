@@ -25,23 +25,157 @@ abre con el nuevo diseño y le cae una lágrima de sangre.
 
 ## Requisitos
 
-- Python 3.10 o superior
-- Una terminal con soporte de ratón y color real: **Windows Terminal** (la de
-  Windows 11), la terminal de VS Code, o cualquier terminal moderna de Linux/macOS.
-  La consola clásica de `cmd.exe` (conhost) no envía los movimientos del ratón.
+- **Windows 10 u 11** (está probado en Windows 11).
+- **Python 3.10 o superior.**
+- **Una terminal moderna**, con ratón y color real: **Windows Terminal** (la que
+  trae Windows 11), la terminal de VS Code, o cualquier terminal actual de
+  Linux/macOS. La consola clásica de `cmd.exe` (la ventana negra sin pestañas) no
+  envía los movimientos del ratón, así que ahí el ojo no te sigue.
 
-## Instalación
+## Descargar e instalar en tu PC
+
+Todos los comandos son para **PowerShell**. Para abrirlo: menú Inicio, busca
+"Terminal" o "PowerShell".
+
+### 1. Instala Python (si no lo tienes)
+
+Comprueba si ya lo tienes:
+
+```powershell
+python --version
+```
+
+Si sale un número de versión de 3.10 o más, salta al paso 2. Si no (o si se
+abre la Microsoft Store), instálalo de una de estas formas:
+
+- Desde [python.org/downloads](https://www.python.org/downloads/): descarga el
+  instalador y, en la primera pantalla, **marca "Add python.exe to PATH"**.
+- O con winget, desde PowerShell:
+
+  ```powershell
+  winget install Python.Python.3.13
+  ```
+
+Cierra y vuelve a abrir PowerShell para que reconozca `python`.
+
+### 2. Descarga el proyecto
+
+**Con Git:**
+
+```powershell
+git clone https://github.com/r3xyzz/Mangekyo-Console.git
+cd Mangekyo-Console
+```
+
+**Sin Git:** en la página del proyecto en GitHub pulsa **Code → Download ZIP**,
+descomprímelo donde quieras tenerlo (por ejemplo, en Documentos) y abre
+PowerShell dentro de esa carpeta (en el Explorador: clic derecho dentro de la
+carpeta → **Abrir en Terminal**).
+
+Elige bien dónde lo dejas: si después lo instalas en el inicio de PowerShell
+(paso 5) y mueves la carpeta, tendrás que volver a instalarlo.
+
+### 3. Instala las dependencias
+
+Dentro de la carpeta del proyecto:
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+```
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+Esto crea un entorno propio en la carpeta `.venv` e instala ahí
+[Textual](https://textual.textualize.io/); no toca el resto de tu Python.
+
+### 4. Pruébalo
+
+```powershell
+.venv\Scripts\python main.py
+```
+
+Pasa el cursor sobre el ojo; `q` para salir. Si quieres ver el modo con los
+datos de tu PC:
+
+```powershell
+.venv\Scripts\python main.py --fetch
+```
+
+### 5. (Opcional) Que salga cada vez que abres PowerShell
+
+```powershell
+.\instalar.ps1
+```
+
+Más opciones en [Al abrir PowerShell](#al-abrir-powershell-estilo-neofetch).
+
+Si PowerShell no te deja ejecutar el script:
+
+- **Si lo descargaste como ZIP**, Windows marca los archivos como "descargados de
+  Internet". Desbloquéalo y vuelve a intentarlo:
+
+  ```powershell
+  Unblock-File .\instalar.ps1
+  ```
+
+- **Si dice que "la ejecución de scripts está deshabilitada"**, permite los
+  scripts locales para tu usuario (no necesita administrador) y vuelve a intentarlo:
+
+  ```powershell
+  Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+  ```
+
+Abre una pestaña nueva de PowerShell y lo verás.
+
+### Actualizar
+
+Con Git, dentro de la carpeta:
+
+```powershell
+git pull
+```
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+Si lo descargaste como ZIP, descarga el nuevo y reemplaza los archivos de la
+carpeta (puedes dejar la carpeta `.venv`). Después repite el paso 3.
+
+### Desinstalar
+
+Si lo pusiste en el inicio de PowerShell, primero quítalo de ahí:
+
+```powershell
+.\instalar.ps1 -Quitar
+```
+
+Después borra la carpeta del proyecto.
+
+### Linux y macOS (sin probar)
+
+El código está pensado para funcionar también ahí, pero no se ha probado, y el
+modo `--fetch` muestra menos datos. `instalar.ps1` es solo para PowerShell.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python main.py
+```
+
+Para verlo al abrir la terminal, añade al final de tu `~/.bashrc` o `~/.zshrc`
+(cambia la ruta por la de tu carpeta):
+
+```bash
+[ -t 1 ] && ~/Mangekyo-Console/.venv/bin/python ~/Mangekyo-Console/main.py --fetch
 ```
 
 ## Uso
 
 ```powershell
-python main.py
+.venv\Scripts\python main.py
 ```
 
 - Mueve el cursor sobre el ojo: la pupila se coloca bajo el cursor (sin salirse del ojo).
@@ -68,6 +202,41 @@ Agrandar o achicar la ventana redimensiona el ojo.
 | `0` | Estrella |
 | `n` | Ojo normal |
 
+## Al abrir PowerShell (estilo neofetch)
+
+Con `--fetch` el ojo sale a la izquierda y los datos del sistema a la derecha
+(usuario@equipo, SO, equipo, tiempo encendido, shell, terminal, CPU, GPU,
+memoria, disco, Python y la paleta de colores de la terminal):
+
+1. Primero, a pantalla completa, el ojo es **interactivo**: sigue al cursor y
+   `1`-`9`/`0`, `n` y `m` funcionan igual que en el modo normal.
+2. Al pulsar **Enter** (o `q`/`Esc`) queda impreso un resumen fijo con el ojo que
+   hayas elegido y los datos, y debajo aparece el prompt como siempre.
+
+```powershell
+.venv\Scripts\python main.py --fetch              # interactivo y luego el resumen
+.venv\Scripts\python main.py --fetch --estatico   # solo el resumen, sin esperar
+.venv\Scripts\python main.py --fetch --ojo azar   # un diseño al azar (o del 0 al 10)
+```
+
+Las mismas opciones `--ojo` y `--estilo simbolos|bloques` sirven también sin
+`--fetch`.
+
+Para que salga cada vez que abres PowerShell, `instalar.ps1` lo añade a tu
+perfil (`$PROFILE`), entre dos líneas de comentario `# >>> Mangekyo Console >>>`
+y `# <<< Mangekyo Console <<<`, sin tocar lo que ya tengas:
+
+```powershell
+.\instalar.ps1                    # interactivo (Enter para continuar)
+.\instalar.ps1 -Estatico          # solo el resumen, sin esperar
+.\instalar.ps1 -Ojo azar -Estilo bloques
+.\instalar.ps1 -Quitar            # lo quita del perfil
+```
+
+Solo se ejecuta en consolas interactivas: no en scripts ni cuando la salida está
+redirigida. Volver a ejecutar `instalar.ps1` con otras opciones reemplaza la
+instalación anterior.
+
 ## Cómo funciona
 
 - [`ojo/simbolos.py`](ojo/simbolos.py): el ojo con caracteres. Los párpados se
@@ -84,6 +253,9 @@ Agrandar o achicar la ventana redimensiona el ojo.
   una `apertura` de 0 (cerrado) a 1 (abierto).
 - [`ojo/lagrima.py`](ojo/lagrima.py): la lágrima de sangre: asoma bajo el párpado,
   cae acelerando con un rastro y se desvanece a los pocos segundos.
+- [`ojo/fetch.py`](ojo/fetch.py) y [`ojo/sistema.py`](ojo/sistema.py): el modo
+  `--fetch`. Los datos se leen del registro y de la API de Windows, sin
+  dependencias extra; si alguno no se puede leer, no aparece.
 - [`ojo/app.py`](ojo/app.py): la app de [Textual](https://textual.textualize.io/).
   Recibe el ratón y las teclas, anima la pupila a 40 fps y hace el parpadeo al
   cambiar de diseño (se cierra, cambia con el ojo cerrado y se abre).
@@ -100,6 +272,9 @@ Para ajustar el comportamiento:
 ## Pruebas
 
 ```powershell
-pip install pytest
-python -m pytest
+.venv\Scripts\python -m pip install pytest
+```
+
+```powershell
+.venv\Scripts\python -m pytest
 ```
