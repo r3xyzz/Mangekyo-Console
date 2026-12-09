@@ -34,125 +34,86 @@ abre con el nuevo diseño y le cae una lágrima de sangre.
 
 ## Descargar e instalar en tu PC
 
-Todos los comandos son para **PowerShell**. Para abrirlo: menú Inicio, busca
-"Terminal" o "PowerShell".
+### Instalación rápida (un solo comando)
 
-### 1. Instala Python (si no lo tienes)
-
-Comprueba si ya lo tienes:
+Abre **PowerShell** (menú Inicio → busca "Terminal" o "PowerShell"), pega esto y
+pulsa Enter:
 
 ```powershell
-python --version
+irm https://raw.githubusercontent.com/r3xyzz/Mangekyo-Console/Master/instalar.ps1 | iex
 ```
 
-Si sale un número de versión de 3.10 o más, salta al paso 2. Si no (o si se
-abre la Microsoft Store), instálalo de una de estas formas:
+Eso hace todo solo:
 
-- Desde [python.org/downloads](https://www.python.org/downloads/): descarga el
-  instalador y, en la primera pantalla, **marca "Add python.exe to PATH"**.
-- O con winget, desde PowerShell:
+1. Busca Python 3.10 o superior. Si no lo tienes, lo instala con `winget`.
+2. Descarga el proyecto en `%LOCALAPPDATA%\Mangekyo-Console`.
+3. Le crea su propio entorno de Python e instala lo que necesita (no toca el
+   resto de tu Python).
+4. Lo deja guardado en tu perfil de PowerShell: el ojo sale cada vez que abres
+   PowerShell, y además tienes el comando `mangekyo` para abrirlo cuando quieras.
+5. Si PowerShell tiene bloqueados los scripts (pasa en muchos Windows), te
+   pregunta si permitir los scripts locales de tu usuario, que hace falta para
+   que PowerShell cargue el perfil.
 
-  ```powershell
-  winget install Python.Python.3.13
-  ```
+Cuando termine, **abre una ventana nueva de PowerShell** y ya sale el ojo.
 
-Cierra y vuelve a abrir PowerShell para que reconozca `python`.
-
-### 2. Descarga el proyecto
-
-**Con Git:**
+**Con opciones** (las mismas que en
+[Al abrir PowerShell](#al-abrir-powershell-estilo-neofetch)):
 
 ```powershell
-git clone https://github.com/r3xyzz/Mangekyo-Console.git
-cd Mangekyo-Console
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/r3xyzz/Mangekyo-Console/Master/instalar.ps1))) -Ojo azar -Estatico
 ```
 
-**Sin Git:** en la página del proyecto en GitHub pulsa **Code → Download ZIP**,
-descomprímelo donde quieras tenerlo (por ejemplo, en Documentos) y abre
-PowerShell dentro de esa carpeta (en el Explorador: clic derecho dentro de la
-carpeta → **Abrir en Terminal**).
+**Actualizar:** vuelve a ejecutar el mismo comando de instalación.
 
-Elige bien dónde lo dejas: si después lo instalas en el inicio de PowerShell
-(paso 5) y mueves la carpeta, tendrás que volver a instalarlo.
-
-### 3. Instala las dependencias
-
-Dentro de la carpeta del proyecto:
+**Desinstalar** (lo quita del inicio de PowerShell y borra la carpeta descargada):
 
 ```powershell
-python -m venv .venv
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/r3xyzz/Mangekyo-Console/Master/instalar.ps1))) -Quitar
 ```
 
-```powershell
-.venv\Scripts\python -m pip install -r requirements.txt
-```
+### Instalación manual
 
-Esto crea un entorno propio en la carpeta `.venv` e instala ahí
-[Textual](https://textual.textualize.io/); no toca el resto de tu Python.
+Si prefieres hacerlo paso a paso, o tener el proyecto en una carpeta tuya:
 
-### 4. Pruébalo
+1. **Python 3.10 o superior.** Compruébalo con `python --version`. Si no lo
+   tienes, instálalo desde [python.org/downloads](https://www.python.org/downloads/)
+   (marca **"Add python.exe to PATH"**) o con `winget install Python.Python.3.13`,
+   y vuelve a abrir PowerShell.
+2. **Descarga el proyecto**, con Git:
 
-```powershell
-.venv\Scripts\python main.py
-```
+   ```powershell
+   git clone https://github.com/r3xyzz/Mangekyo-Console.git
+   ```
 
-Pasa el cursor sobre el ojo; `q` para salir. Si quieres ver el modo con los
-datos de tu PC:
+   o desde GitHub con **Code → Download ZIP**, y descomprímelo. Después entra en
+   la carpeta (en el Explorador: clic derecho dentro → **Abrir en Terminal**).
+3. **Instálalo** desde esa carpeta. Crea el entorno de Python, instala lo
+   necesario y lo deja en el inicio de PowerShell, igual que la instalación rápida:
 
-```powershell
-.venv\Scripts\python main.py --fetch
-```
+   ```powershell
+   .\instalar.ps1
+   ```
 
-### 5. (Opcional) Que salga cada vez que abres PowerShell
+   Si lo descargaste como ZIP y PowerShell no deja ejecutarlo, primero:
 
-```powershell
-.\instalar.ps1
-```
+   ```powershell
+   Unblock-File .\instalar.ps1
+   ```
 
-Más opciones en [Al abrir PowerShell](#al-abrir-powershell-estilo-neofetch).
+   Si dice que "la ejecución de scripts está deshabilitada", permite los scripts
+   locales de tu usuario (no necesita administrador):
 
-Si PowerShell no te deja ejecutar el script:
+   ```powershell
+   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+   ```
 
-- **Si lo descargaste como ZIP**, Windows marca los archivos como "descargados de
-  Internet". Desbloquéalo y vuelve a intentarlo:
+   Si solo quieres el comando `mangekyo`, sin que salga al abrir PowerShell, usa
+   `.\instalar.ps1 -SinInicio`.
 
-  ```powershell
-  Unblock-File .\instalar.ps1
-  ```
-
-- **Si dice que "la ejecución de scripts está deshabilitada"**, permite los
-  scripts locales para tu usuario (no necesita administrador) y vuelve a intentarlo:
-
-  ```powershell
-  Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-  ```
-
-Abre una pestaña nueva de PowerShell y lo verás.
-
-### Actualizar
-
-Con Git, dentro de la carpeta:
-
-```powershell
-git pull
-```
-
-```powershell
-.venv\Scripts\python -m pip install -r requirements.txt
-```
-
-Si lo descargaste como ZIP, descarga el nuevo y reemplaza los archivos de la
-carpeta (puedes dejar la carpeta `.venv`). Después repite el paso 3.
-
-### Desinstalar
-
-Si lo pusiste en el inicio de PowerShell, primero quítalo de ahí:
-
-```powershell
-.\instalar.ps1 -Quitar
-```
-
-Después borra la carpeta del proyecto.
+El perfil apunta a esa carpeta: si la mueves, vuelve a ejecutar `.\instalar.ps1`.
+Para actualizar, `git pull` (o descarga el ZIP de nuevo) y otra vez
+`.\instalar.ps1`. Para desinstalar, `.\instalar.ps1 -Quitar` y borra la carpeta.
 
 ### Linux y macOS (sin probar)
 
@@ -174,9 +135,14 @@ Para verlo al abrir la terminal, añade al final de tu `~/.bashrc` o `~/.zshrc`
 
 ## Uso
 
+Si lo instalaste con el instalador, desde cualquier carpeta:
+
 ```powershell
-.venv\Scripts\python main.py
+mangekyo
 ```
+
+Desde la carpeta del proyecto, sin instalar, también vale
+`.venv\Scripts\python main.py` (con las mismas opciones).
 
 - Mueve el cursor sobre el ojo: la pupila se coloca bajo el cursor (sin salirse del ojo).
 - Saca el cursor del ojo: vuelve al centro.
@@ -224,17 +190,22 @@ Las mismas opciones `--ojo` y `--estilo simbolos|bloques` sirven también sin
 
 Para que salga cada vez que abres PowerShell, `instalar.ps1` lo añade a tu
 perfil (`$PROFILE`), entre dos líneas de comentario `# >>> Mangekyo Console >>>`
-y `# <<< Mangekyo Console <<<`, sin tocar lo que ya tengas:
+y `# <<< Mangekyo Console <<<`, sin tocar lo que ya tengas. También añade el
+comando `mangekyo` (`mangekyo`, `mangekyo --fetch`, `mangekyo --ojo 3`...).
 
 ```powershell
 .\instalar.ps1                    # interactivo (Enter para continuar)
 .\instalar.ps1 -Estatico          # solo el resumen, sin esperar
 .\instalar.ps1 -Ojo azar -Estilo bloques
+.\instalar.ps1 -SinInicio         # solo el comando mangekyo
 .\instalar.ps1 -Quitar            # lo quita del perfil
 ```
 
+Las mismas opciones sirven con la instalación rápida (ver
+[arriba](#instalación-rápida-un-solo-comando)).
+
 Solo se ejecuta en consolas interactivas: no en scripts ni cuando la salida está
-redirigida. Volver a ejecutar `instalar.ps1` con otras opciones reemplaza la
+redirigida. Volver a ejecutar el instalador con otras opciones reemplaza la
 instalación anterior.
 
 ## Cómo funciona
